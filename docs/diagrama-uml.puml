@@ -1,0 +1,127 @@
+@startuml Subscription Billing System
+
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+
+package "Config (Singleton)" {
+  class DatabaseConnection {
+    - instance: DatabaseConnection
+    - store: InMemoryStore
+    + getInstance(): DatabaseConnection
+    + getStore(): InMemoryStore
+  }
+  class AppConfig {
+    - instance: AppConfig
+    + getInstance(): AppConfig
+  }
+}
+
+package "Models" {
+  class User
+  class Subscription
+  class Invoice
+  class Payment
+  abstract class Plan
+  class FreePlan
+  class PremiumPlan
+  class EnterprisePlan
+  Plan <|-- FreePlan
+  Plan <|-- PremiumPlan
+  Plan <|-- EnterprisePlan
+}
+
+package "Repositories" {
+  interface IUserRepository
+  interface ISubscriptionRepository
+  interface IInvoiceRepository
+  class UserRepository
+  class SubscriptionRepository
+  class InvoiceRepository
+  IUserRepository <|.. UserRepository
+  ISubscriptionRepository <|.. SubscriptionRepository
+  IInvoiceRepository <|.. InvoiceRepository
+  UserRepository --> DatabaseConnection
+  SubscriptionRepository --> DatabaseConnection
+  InvoiceRepository --> DatabaseConnection
+}
+
+package "Factories" {
+  class NotificationFactory {
+    + create(channel): INotifier
+  }
+  class PlanFactory {
+    + create(type): Plan
+  }
+  interface INotifier
+  class EmailNotifier
+  class SmsNotifier
+  class PushNotifier
+  INotifier <|.. EmailNotifier
+  INotifier <|.. SmsNotifier
+  INotifier <|.. PushNotifier
+  NotificationFactory ..> INotifier
+  PlanFactory ..> Plan
+}
+
+package "Services" {
+  class UserService
+  class SubscriptionService
+  class PaymentService {
+    - observers: IPaymentObserver[]
+    + attach(observer)
+    + detach(observer)
+    - notify(event)
+    + processPayment()
+  }
+  class InvoiceService
+  class MetricsService
+  interface IPaymentProcessor
+  class CreditCardProcessor
+  IPaymentProcessor <|.. CreditCardProcessor
+  PaymentService --> IPaymentProcessor
+}
+
+package "Observers" {
+  interface IPaymentObserver {
+    + update(event)
+  }
+  class EmailNotificationObserver
+  class MetricsServiceObserver
+  class AccessControlObserver
+  IPaymentObserver <|.. EmailNotificationObserver
+  IPaymentObserver <|.. MetricsServiceObserver
+  IPaymentObserver <|.. AccessControlObserver
+  PaymentService o--> IPaymentObserver : notifies
+}
+
+package "Controllers (MVC)" {
+  class UserController
+  class SubscriptionController
+  class PaymentController
+}
+
+package "Views (MVC)" {
+  class ConsoleView
+}
+
+UserController --> UserService
+SubscriptionController --> SubscriptionService
+PaymentController --> PaymentService
+UserService --> IUserRepository
+SubscriptionService --> ISubscriptionRepository
+SubscriptionService --> PlanFactory
+EmailNotificationObserver --> InvoiceService
+EmailNotificationObserver --> NotificationFactory
+
+note right of PaymentService
+  Subject del patrón Observer.
+  Al completar un pago, notifica
+  a todos los observadores registrados.
+end note
+
+note bottom of DatabaseConnection
+  Singleton: única instancia
+  de persistencia en memoria.
+end note
+
+@enduml

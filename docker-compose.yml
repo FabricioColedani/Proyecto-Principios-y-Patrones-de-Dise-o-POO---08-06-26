@@ -1,0 +1,7 @@
+services:
+  subscription-app:
+    build: .
+    container_name: subscription-billing-system
+    stdin_open: true
+    tty: true
+    command: ["node", "dist/main.js", "--demo"]
